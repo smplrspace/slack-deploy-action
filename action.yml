@@ -1,0 +1,30 @@
+name: Slack deploy message
+description: Posts the start or the end state of a deploy workflow run to a Slack incoming webhook.
+inputs:
+  webhook-url:
+    description: The Slack incoming webhook URL.
+    required: true
+  state:
+    description: The state to post when the run starts or ends in a known state (started, success, failure or cancelled). Ignored when needs-results is set.
+    required: false
+    default: ''
+  needs-results:
+    description: The end of a run - the results of the jobs it waited for, joined with commas (join(needs.*.result, ',') in the caller). Failure if any job failed, Cancelled if any was cancelled, otherwise Success; skipped jobs are ignored.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Build the Slack message
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/src/index.mjs"
+      env:
+        SLACK_STATE: ${{ inputs.state }}
+        NEEDS_RESULTS: ${{ inputs.needs-results }}
+        SLACK_PAYLOAD_FILE: ${{ runner.temp }}/slack-payload.json
+    - name: Post to Slack
+      uses: slackapi/slack-github-action@v4.1.0
+      with:
+        webhook: ${{ inputs.webhook-url }}
+        webhook-type: incoming-webhook
+        payload-file-path: ${{ runner.temp }}/slack-payload.json
